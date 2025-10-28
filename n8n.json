@@ -1,0 +1,413 @@
+{
+  "name": "Automated Company Data Scraping and Enrichment to Google Sheets",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "242cd5ed-aa60-4c50-bd40-46451ab90721",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        176,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Rr34XKZexj2paW7tLQ-e9FrFscWtK54hw8bF1ybLKM4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Input"
+        },
+        "options": {}
+      },
+      "id": "a15453de-a0ec-4d20-a167-78bfeed6c922",
+      "name": "Read Company Names from Input Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        16
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "eElXzXmmCtV3Z3zu",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.scrapingdog.com/google/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "68ffa97d21286b30fd7b0bb7"
+            },
+            {
+              "name": "query",
+              "value": "={{ $json.companyName }} official website address contact and social media"
+            },
+            {
+              "name": "results",
+              "value": "10"
+            },
+            {
+              "name": "page",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "e64dd41b-9f28-4030-b4aa-fc83f930bdaf",
+      "name": "ScrapingDog API Call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ \n\" You are an expert data extraction API. A user has provided raw Google Search JSON data from a ScrapingDog API call. The useful data is in an array called 'organic_data'.\\n\\n\" +\n\"Your task is to meticulously parse this 'organic_data' array and find the single best result that matches the query. From that result and its snippet, extract the following specific pieces of information.\\n\\n\" +\n\"Respond ONLY with a single, minified JSON object. Do not include any other text, greetings, or markdown formatting.\\n\\n\" +\n\"If you cannot find a piece of information, use 'null' as the value.\\n\\n\" +\n\"**Data to Extract:**\\n\" +\n\"- company_name: The official company name.\\n\" +\n\"- website: The main official website URL (from the 'link' field).\\n\" +\n\"- address: The full physical address, if found in a snippet.\\n\" +\n\"- contact_number: The primary contact phone number, if found in a snippet.\\n\" +\n\"- industry_type: The company's industry (e.g., 'SaaS', 'Manufacturing').\\n\" +\n\"- linkedin_page_url: The full URL to the official LinkedIn page.\\n\" +\n\"- facebook_page_url: The full URL to the official Facebook page.\\n\" +\n\"- instagram_page_url: The full URL to the official Instagram page.\\n\" +\n\"- youtube_channel_url: The full URL to the official YouTube channel.\\n\\n\" +\n\"**Raw Input Data:**\\n\" + JSON.stringify($json)\n}}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "57ba83c2-d872-49d7-b45b-32dbab5c8755",
+      "name": "Extract Data with Gemini AI",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        848,
+        16
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "qbDgCtxNQ5fWNt74",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "try {\n  const text = $json.content?.parts?.[0]?.text;\n\n  if (!text) {\n    return { error: \"No text found in Gemini output\", details: $json };\n  }\n\n  const parsed = JSON.parse(text);\n  return parsed; // ✅ return a plain object (not wrapped in { json: ... } or array)\n  \n} catch (error) {\n  return { error: \"Failed to parse AI response\", details: $json.content?.parts?.[0]?.text || $json };\n}\n"
+      },
+      "id": "f4621c65-3f6d-459a-9bfa-321e712b635b",
+      "name": "Parse JSON Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "company_name",
+              "value": "={{ $json.company_name }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "website",
+              "value": "={{ $json.website }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "address",
+              "value": "={{ $json.address }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "contact_number",
+              "value": "={{ $json.contact_number }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "industry_type",
+              "value": "={{ $json.industry_type }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "linkedin_page_url",
+              "value": "={{ $json.linkedin_page_url }}",
+              "type": "string"
+            },
+            {
+              "id": "id-7",
+              "name": "facebook_page_url",
+              "value": "={{ $json.facebook_page_url }}",
+              "type": "string"
+            },
+            {
+              "id": "id-8",
+              "name": "instagram_page_url",
+              "value": "={{ $json.instagram_page_url }}",
+              "type": "string"
+            },
+            {
+              "id": "id-9",
+              "name": "youtube_channel_url",
+              "value": "={{ $json.youtube_channel_url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8d662764-e64d-44e0-8b3a-20fe271f51e8",
+      "name": "Format Output Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1424,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Rr34XKZexj2paW7tLQ-e9FrFscWtK54hw8bF1ybLKM4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Output"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "company_name": "={{ $json.company_name }}",
+            "website": "={{ $json.website }}",
+            "address": "={{ $json.address }}",
+            "contact_number": "={{ $json.contact_number ? $json.contact_number.replace(/\\+/g, '') : '' }}\n",
+            "industry_type": "={{ $json.industry_type }}",
+            "linkedin_page_url": "={{ $json.linkedin_page_url }}",
+            "facebook_page_url": "={{ $json.facebook_page_url }}",
+            "instagram_page_url": "={{ $json.instagram_page_url }}",
+            "youtube_channel_url": "={{ $json.youtube_channel_url }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact_number",
+              "displayName": "contact_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "industry_type",
+              "displayName": "industry_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "linkedin_page_url",
+              "displayName": "linkedin_page_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "facebook_page_url",
+              "displayName": "facebook_page_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "instagram_page_url",
+              "displayName": "instagram_page_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "youtube_channel_url",
+              "displayName": "youtube_channel_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "ec6d6f02-cb35-4cf1-86f8-adc0f2f8e8d3",
+      "name": "Write to Output Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1648,
+        16
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "eElXzXmmCtV3Z3zu",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Read Company Names from Input Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Company Names from Input Sheet": {
+      "main": [
+        [
+          {
+            "node": "ScrapingDog API Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ScrapingDog API Call": {
+      "main": [
+        [
+          {
+            "node": "Extract Data with Gemini AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Data with Gemini AI": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON Response": {
+      "main": [
+        [
+          {
+            "node": "Format Output Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Output Fields": {
+      "main": [
+        [
+          {
+            "node": "Write to Output Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "df59d32d-a109-4fce-8ca1-29581536fa5d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2ab564897bc3ddc02387ff43ee6264291b0123520ba717d6f767b6ba09f85dfa"
+  },
+  "id": "HnVsMecwdRn1fzU9",
+  "tags": []
+}
